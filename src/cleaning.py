@@ -17,49 +17,43 @@ def load_datasets() -> dict:
     return ecom
 
 
-def merge_datasets(ecom: dict) -> pd.DataFrame:
+def merge_datasets(left, right, on, validate, name):
+    (logger.info(f"Merging {name} datasets"),)
+    n = len(left)
+    out = left.merge(right, on=on, how="left", validate=validate)
+    assert len(out) == n, f"{name}: Rows changed during merge"
+    print(f"{name:26} {n}Rows {len(left)} + {len(right)} -> {len(out)} Okay")
+    return out
 
-    logger.info("merging datasets")
 
-    ecom_mer = ecom["olist_orders_dataset"]
-
-    ecom_mer = ecom_mer.merge(
-        ecom["olist_customers_dataset"], on="customer_id", how="left"
+# one row per order, from the many-side tables
+pay_agg = (
+    payments.groupby("order_id")
+    .agg(
+        n_payments=("payment_sequential", "count"),
+        total_payment=("payment_value", "sum"),
+        max_installments=("payment_installments", "max"),
     )
-    logger.info("merged customer ID")
+    .reset_index()
+)
 
-    ecom_mer = ecom_mer.merge(
-        ecom["olist_order_items_dataset"], on="order_id", how="left"
+item_agg = (
+    items.groupby("order_id")
+    .agg(
+        n_items=("order_item_id", "count"),
+        item_price=("price", "sum"),
+        item_freight=("freight_value", "sum"),
     )
-    logger.info("merged order items")
+    .reset_index()
+)
 
-    ecom_mer = ecom_mer.merge(
-        ecom["olist_order_payments_dataset"], on="order_id", how="left"
-    )
-    logger.info("merged order payments")
-
-    ecom_mer = ecom_mer.merge(
-        ecom["olist_order_reviews_dataset"], on="order_id", how="left"
-    )
-    logger.info("merged order review")
-
-    ecom_mer = ecom_mer.merge(ecom["olist_sellers_dataset"], on="seller_id", how="left")
-    logger.info("merged sellers")
-
-    ecom_mer = ecom_mer.merge(
-        ecom["olist_products_dataset"], on="product_id", how="left"
-    )
-    logger.info("merged products")
-
-    ecom_mer = ecom_mer.merge(
-        ecom["product_category_name_translation"],
-        on="product_category_name",
-        how="left",
-    )
-    logger.info("merged category translation")
-
-    logger.info(f"Final shape:{ecom_mer.shape}")
-    return ecom_mer
+reviews["review_creation_date"] = pd.to_datetime(reviews["review_creation_date"])
+reviews["review_answer_timestamp"] = pd.to_datetime(reviews["review_answer_timestamp"])
+one_review = reviews.sort_values(
+    ["order_id", "review_creation_date", "review_answe_timestamp"]
+).drop_duplicates("order_id", keep="last")(
+    ["order_id", "review_creation_date", "review_answe_timestamp"]
+)
 
 
 def clean_data(ecom: pd.DataFrame) -> pd.DataFrame:
