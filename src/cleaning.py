@@ -9,7 +9,6 @@ def load_datasets() -> dict:
 
     csv_file = list(RAW_DATA.glob("*.csv"))
     logger.info(f"loading: {len(csv_file)} dataset")
-
     ecom = {}
     for file in csv_file:
         ecom[file.stem] = pd.read_csv(file)
@@ -17,43 +16,48 @@ def load_datasets() -> dict:
     return ecom
 
 
-def merge_datasets(left, right, on, validate, name):
-    (logger.info(f"Merging {name} datasets"),)
+def safe_merge(left, right, on, validate, name):
     n = len(left)
     out = left.merge(right, on=on, how="left", validate=validate)
-    assert len(out) == n, f"{name}: Rows changed during merge"
-    print(f"{name:26} {n}Rows {len(left)} + {len(right)} -> {len(out)} Okay")
+    if len(out) != n:
+        raise ValueError(f"{name}: rows changed {n} -> {len(out)}")
+    logger.info(f"{name}: {n} rows -> {len(out)} rows OK")
     return out
 
 
 # one row per order, from the many-side tables
-pay_agg = (
-    payments.groupby("order_id")
-    .agg(
-        n_payments=("payment_sequential", "count"),
-        total_payment=("payment_value", "sum"),
-        max_installments=("payment_installments", "max"),
+def aggregate_payments(payments: pd.DataFrame) -> pd.DataFrame:
+    return (
+        payments.groupby("order_id")
+        .agg(
+            n_payments=("payment_sequential", "count"),
+            total_payment=("payment_value", "sum"),
+            max_installments=("payment_installments", "max"),
+        )
+        .reset_index()
     )
-    .reset_index()
-)
 
-item_agg = (
-    items.groupby("order_id")
-    .agg(
-        n_items=("order_item_id", "count"),
-        item_price=("price", "sum"),
-        item_freight=("freight_value", "sum"),
+
+def aggregate_items(items: pd.DataFrame) -> pd.DataFrame:
+    return (
+        items.groupby("order_id")
+        .agg(
+            n_items=("order_item_id", "count"),
+            item_price=("price", "sum"),
+            item_freight=("freight_value", "sum"),
+        )
+        .reset_index()
     )
-    .reset_index()
-)
 
-reviews["review_creation_date"] = pd.to_datetime(reviews["review_creation_date"])
-reviews["review_answer_timestamp"] = pd.to_datetime(reviews["review_answer_timestamp"])
-one_review = reviews.sort_values(
-    ["order_id", "review_creation_date", "review_answe_timestamp"]
-).drop_duplicates("order_id", keep="last")(
-    ["order_id", "review_creation_date", "review_answe_timestamp"]
-)
+
+def aggregate_reviews(reviews: pd.DataFrame) -> pd.DataFrame:
+    for col in ["review_creation_date", "review_answe_timestamp"]:
+        reviews[col] = pd.to_datetime(reviews[col])
+    return reviews.sort_values(
+        ["order_id", "review_creation_date", "review_answe_timestamp"]
+    ).drop_duplicates("order_id", keep="last")[
+        "order_id", "review_creation_date", "review_answe_timestamp"
+    ]
 
 
 def clean_data(ecom: pd.DataFrame) -> pd.DataFrame:
