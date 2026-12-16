@@ -157,3 +157,29 @@ def clean_data(df: pd.DataFrame, date_cols: list) -> pd.DataFrame:
             out[col] = pd.to_datetime(out[col])
     logger.info(f"Shape after cleaning: {out.shape}")
     return out
+
+
+def check_totals(order_tbl, item_tbl, ecom: dict) -> None:
+    items = ecom["olist_order_items_dataset"]
+    payments = ecom["olist_order_payments_dataset"]
+
+    if len(order_tbl) != len(ecom["olist_orders_dataset"]):
+        raise ValueError("order table row count differs from orders")
+    if len(item_tbl) != len(items):
+        raise ValueError("item table row count differs from items")
+
+    money = {
+        "item price (item table)": (item_tbl["price"].sum(), items["price"].sum()),
+        "item price (order table)": (
+            order_tbl["items_price"].sum(),
+            items["price"].sum(),
+        ),
+        "payment total (order table)": (
+            order_tbl["payment_total"].sum(),
+            payments["payment_value"].sum(),
+        ),
+    }
+    for name, (got, want) in money.items():
+        if abs(got - want) > 0.01:
+            raise ValueError(f"{name}: got {got:.2f}, expected {want:.2f}")
+    logger.info("Totals check passed")
