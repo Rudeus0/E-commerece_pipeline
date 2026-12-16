@@ -1,6 +1,7 @@
 import pandas as pd
 from src.config import RAW_DATA, PROCESSED_DATA
 from src.utils import get_logger
+from src.validation import validate_inputs
 
 logger = get_logger("cleaning")
 
@@ -31,7 +32,7 @@ def aggregate_payments(payments: pd.DataFrame) -> pd.DataFrame:
         payments.groupby("order_id")
         .agg(
             n_payments=("payment_sequential", "count"),
-            total_payment=("payment_value", "sum"),
+            payment_total=("payment_value", "sum"),
             max_installments=("payment_installments", "max"),
         )
         .reset_index()
@@ -43,56 +44,19 @@ def aggregate_items(items: pd.DataFrame) -> pd.DataFrame:
         items.groupby("order_id")
         .agg(
             n_items=("order_item_id", "count"),
-            item_price=("price", "sum"),
-            item_freight=("freight_value", "sum"),
+            items_price=("price", "sum"),
+            items_freight=("freight_value", "sum"),
         )
         .reset_index()
     )
 
 
-def aggregate_reviews(reviews: pd.DataFrame) -> pd.DataFrame:
-    for col in ["review_creation_date", "review_answe_timestamp"]:
+def latest_reviews(reviews: pd.DataFrame) -> pd.DataFrame:
+    reviews = reviews.copy()
+    for col in ["review_creation_date", "review_answer_timestamp"]:
         reviews[col] = pd.to_datetime(reviews[col])
     return reviews.sort_values(
-        ["order_id", "review_creation_date", "review_answe_timestamp"]
+        ["order_id", "review_creation_date", "review_answer_timestamp"]
     ).drop_duplicates("order_id", keep="last")[
-        "order_id", "review_creation_date", "review_answe_timestamp"
+        ["order_id", "review_score", "review_creation_date"]
     ]
-
-
-def clean_data(ecom: pd.DataFrame) -> pd.DataFrame:
-
-    logger.info(f"Shape before cleaning: {ecom.shape}")
-
-    ecom_cl = ecom.copy()
-
-    ecom_cl = ecom_cl.drop_duplicates()  # drop duplicates
-
-    ecom_cl = ecom_cl.dropna(subset=["order_id"])  # drop rows where order_id is null
-
-    date_cols = [
-        "order_purchase_timestamp",
-        "order_delivered_customer_date",
-        "order_estimated_delivery_date",
-    ]
-
-    for col in date_cols:
-        ecom_cl[col] = pd.to_datetime(ecom_cl[col])
-
-    logger.info(f"Shape after cleaning: {ecom.shape}")
-
-    return ecom_cl
-
-
-def run_pipeline() -> pd.DataFrame:
-    ecom = load_datasets()
-    ecom_mer = merge_datasets(ecom)
-    ecom_r = clean_data(ecom_mer)
-
-    # export to processed folder
-    out_path = PROCESSED_DATA / "olist_master.csv"
-    ecom_r.to_csv(out_path, index=False)
-
-    logger.info(f"Pipeline complete. saved to {out_path}")
-
-    return ecom_r
