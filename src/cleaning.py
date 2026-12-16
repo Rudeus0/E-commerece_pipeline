@@ -146,3 +146,14 @@ def build_item_table(ecom: dict) -> pd.DataFrame:
     return safe_merge(
         out, ecom["olist_sellers_dataset"], "seller_id", "m:1", "+ sellers"
     )
+
+
+def clean_data(df: pd.DataFrame, date_cols: list) -> pd.DataFrame:
+    logger.info(f"Shape before cleaning: {df.shape}")
+    out = df.drop_duplicates().copy()
+    logger.info(f"Duplicate rows removed: {len(df) - len(out)}")
+    for col in date_cols:
+        if col in out.columns:
+            out[col] = pd.to_datetime(out[col])
+    logger.info(f"Shape after cleaning: {out.shape}")
+    return out
