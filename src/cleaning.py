@@ -5,6 +5,14 @@ from src.validation import validate_inputs
 
 logger = get_logger("cleaning")
 
+ORDER_DATE_COLS = [
+    "order_purchase_timestamp",
+    "order_approved_at",
+    "order_delivered_carrier_date",
+    "order_delivered_customer_date",
+    "order_estimated_delivery_date",
+]
+
 
 def load_datasets() -> dict:
 
