@@ -183,3 +183,20 @@ def check_totals(order_tbl, item_tbl, ecom: dict) -> None:
         if abs(got - want) > 0.01:
             raise ValueError(f"{name}: got {got:.2f}, expected {want:.2f}")
     logger.info("Totals check passed")
+
+
+def run_pipeline():
+    ecom = load_datasets()
+    validate_inputs(ecom)
+
+    order_tbl = clean_data(build_order_table(ecom), ORDER_DATE_COLS)
+    item_tbl = clean_data(
+        build_item_table(ecom), ORDER_DATE_COLS + ["shipping_limit_date"]
+    )
+    check_totals(order_tbl, item_tbl, ecom)
+
+    PROCESSED_DATA.mkdir(parents=True, exist_ok=True)
+    order_tbl.to_csv(PROCESSED_DATA / "orders_table.csv", index=False)
+    item_tbl.to_csv(PROCESSED_DATA / "items_table.csv", index=False)
+    logger.info("Pipeline complete: orders_table.csv and items_table.csv saved")
+    return order_tbl, item_tbl
