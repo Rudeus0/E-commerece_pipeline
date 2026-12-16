@@ -68,3 +68,81 @@ def latest_reviews(reviews: pd.DataFrame) -> pd.DataFrame:
     ).drop_duplicates("order_id", keep="last")[
         ["order_id", "review_score", "review_creation_date"]
     ]
+
+
+def build_order_table(ecom: dict) -> pd.DataFrame:
+    out = safe_merge(
+        ecom["olist_orders_dataset"],
+        ecom["olist_customers_dataset"],
+        "customer_id",
+        "1:1",
+        "order + customer",
+    )
+
+    out = safe_merge(
+        out,
+        aggregate_payments(ecom["olist_order_payments_dataset"]),
+        "order_id",
+        "1:1",
+        " + payments (summed)",
+    )
+
+    out = safe_merge(
+        out,
+        aggregate_items(ecom["olist_order_items_dataset"]),
+        "order_id",
+        "1:1",
+        " + items (summed)",
+    )
+
+    out = safe_merge(
+        out,
+        latest_reviews(ecom["olist_order_reviews_dataset"]),
+        "order_id",
+        "1:1",
+        " + latest review",
+    )
+    # orders with no items or no payments get 0, not NaN; review_score stays NaN
+    zero_cols = [
+        "n_payments",
+        "payment_total",
+        "n_items",
+        "items_price",
+        "items_freight",
+    ]
+    out[zero_cols] = out[zero_cols].fillna(0)
+    return out.astype({"n_payments": int, "n_items": int})
+
+
+def build_item_table(ecom: dict) -> pd.DataFrame:
+    out = safe_merge(
+        ecom["olist_order_items_dataset"],
+        ecom["olist_orders_dataset"],
+        "order_id",
+        "m:1",
+        "items + orders",
+    )
+    out = safe_merge(
+        out,
+        ecom["olist_customers_dataset"],
+        "customer_id",
+        "m:1",
+        "+ customers",
+    )
+    out = safe_merge(
+        out,
+        ecom["olist_products_dataset"],
+        "product_id",
+        "m:1",
+        "+ products",
+    )
+    out = safe_merge(
+        out,
+        ecom["product_category_name_translation"],
+        "product_category_name",
+        "m:1",
+        "+ category translation",
+    )
+    return safe_merge(
+        out, ecom["olist_sellers_dataset"], "seller_id", "m:1", "+ sellers"
+    )
