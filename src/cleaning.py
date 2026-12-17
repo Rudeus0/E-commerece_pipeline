@@ -185,6 +185,33 @@ def check_totals(order_tbl, item_tbl, ecom: dict) -> None:
     logger.info("Totals check passed")
 
 
+def quality_report(order_tbl, item_tbl):
+    t = order_tbl
+    return {
+        "delivered_before_purchase": int(
+            (t["order_delivered_customer_date"] < t["order_purchase_timestamp"]).sum()
+        ),
+        "delivered_status_no_date": int(
+            (
+                (t["order_status"] == "delivered")
+                & t["order_delivered_customer_date"].isna()
+            ).sum()
+        ),
+        "orders_without_items": int((t["n_items"] == 0).sum()),
+        "orders_without_review": int(t["review_score"].isna().sum()),
+        "non_positive_item_price": int((item_tbl["price"] <= 0).sum()),
+        "payment_differs_from_items_plus_freight": int(
+            (
+                (t["n_items"] > 0)
+                & (
+                    (t["payment_total"] - (t["items_price"] + t["items_freight"])).abs()
+                    > 0.01
+                )
+            ).sum()
+        ),
+    }
+
+
 def run_pipeline():
     ecom = load_datasets()
     validate_inputs(ecom)
