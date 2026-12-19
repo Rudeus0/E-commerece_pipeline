@@ -222,6 +222,11 @@ def run_pipeline():
     )
     check_totals(order_tbl, item_tbl, ecom)
 
+    report = quality_report(order_tbl, item_tbl)
+
+    for check, count in report.items():
+        logger.info("%s: %s", check, count)
+
     PROCESSED_DATA.mkdir(parents=True, exist_ok=True)
     order_tbl.to_csv(PROCESSED_DATA / "orders_table.csv", index=False)
     item_tbl.to_csv(PROCESSED_DATA / "items_table.csv", index=False)
