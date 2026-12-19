@@ -1,5 +1,6 @@
 import pandas as pd, pytest
 from src.cleaning import build_order_table, safe_merge, clean_data
+from src.validation import validate_inputs
 
 
 @pytest.fixture
@@ -67,3 +68,19 @@ def test_merge_rejects_duplicate_right_keys():
             "m:1",
             "bad",
         )
+
+
+def test_clean_data_drops_planted_duplicate():
+    df = pd.DataFrame(
+        {
+            "order_id": ["o1", "o1"],
+            "order_purchase_timestamp": ["2018-01-01", "2018-01-01"],
+        }
+    )
+    out = clean_data(df, ["order_purchase_timestamp"])
+    assert len(out) == 1
+
+
+def test_validate_inputs_raises_when_tables_missing():
+    with pytest.raises(ValueError):
+        validate_inputs({})
