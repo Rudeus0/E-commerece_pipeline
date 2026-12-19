@@ -1,4 +1,5 @@
 import pandas as pd, pytest
+from src.cleaning import build_order_table, safe_merge, clean_data
 
 
 @pytest.fixture
@@ -39,3 +40,30 @@ def tiny():
             }
         ),
     }
+
+
+def test_one_row_per_order(tiny):
+    out = build_order_table(tiny)
+    assert len(out) == 2 and out["order_id"].is_unique
+
+
+def test_no_double_counting(tiny):
+    out = build_order_table(tiny).set_index("order_id")
+    assert out.loc["o1", "items_price"] == 80.0
+    assert out.loc["o1", "payment_total"] == 90.0
+    assert out.loc["o2", "n_items"] == 0
+
+
+def test_latest_review_wins(tiny):
+    assert build_order_table(tiny).set_index("order_id").loc["o1", "review_score"] == 5
+
+
+def test_merge_rejects_duplicate_right_keys():
+    with pytest.raises(pd.errors.MergeError):
+        safe_merge(
+            pd.DataFrame({"k": [1, 2]}),
+            pd.DataFrame({"k": [1, 1], "v": [10, 20]}),
+            "k",
+            "m:1",
+            "bad",
+        )
