@@ -16,7 +16,11 @@ ORDER_DATE_COLS = [
 
 def load_datasets() -> dict:
 
-    csv_file = list(RAW_DATA.glob("*.csv"))
+    csv_file = [
+    file
+    for file in RAW_DATA.glob("*.csv")
+    if file.stem != "olist_geolocation_dataset"
+]
     logger.info(f"loading: {len(csv_file)} dataset")
     ecom = {}
     for file in csv_file:
