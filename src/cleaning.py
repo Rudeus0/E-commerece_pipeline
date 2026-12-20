@@ -187,6 +187,7 @@ def check_totals(order_tbl, item_tbl, ecom: dict) -> None:
 
 def quality_report(order_tbl, item_tbl):
     t = order_tbl
+    diff = (t["payment_total"] - (t["items_price"] + t["items_freight"])).round(2)
     return {
         "delivered_before_purchase": int(
             (t["order_delivered_customer_date"] < t["order_purchase_timestamp"]).sum()
@@ -202,11 +203,7 @@ def quality_report(order_tbl, item_tbl):
         "non_positive_item_price": int((item_tbl["price"] <= 0).sum()),
         "payment_differs_from_items_plus_freight": int(
             (
-                (t["n_items"] > 0)
-                & (
-                    (t["payment_total"] - (t["items_price"] + t["items_freight"])).abs()
-                    > 0.01
-                )
+                (t["n_items"] > 0) & (diff.abs() > 0.01)
             ).sum()
         ),
     }
