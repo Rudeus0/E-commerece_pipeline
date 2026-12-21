@@ -1,5 +1,5 @@
 import pandas as pd, pytest
-from src.cleaning import build_order_table, safe_merge, clean_data
+from src.cleaning import build_order_table, safe_merge, clean_data, check_totals
 from src.validation import validate_inputs
 
 
@@ -68,6 +68,19 @@ def test_merge_rejects_duplicate_right_keys():
             "m:1",
             "bad",
         )
+
+
+def test_check_totals_passes_on_consistent_data(tiny):
+    items = tiny["olist_order_items_dataset"]
+    check_totals(build_order_table(tiny), items, tiny)  # should not raise
+
+
+def test_check_totals_raises_when_a_total_is_off(tiny):
+    items = tiny["olist_order_items_dataset"]
+    order_tbl = build_order_table(tiny)
+    order_tbl.loc[order_tbl["order_id"] == "o1", "items_price"] += 1.0
+    with pytest.raises(ValueError):
+        check_totals(order_tbl, items, tiny)
 
 
 def test_clean_data_drops_planted_duplicate():
