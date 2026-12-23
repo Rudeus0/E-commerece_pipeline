@@ -21,8 +21,9 @@ def fetch_olist_data():
             logger.info(f"Copied: {file.name}")
 
         logger.info("Data setup complete!")
-    except Exception as e:
-        logger.error(f"Error: {e}")
+    except Exception:
+        logger.exception("Failed to download or set up Olist data.")
+        raise
 
 
 if __name__ == "__main__":
